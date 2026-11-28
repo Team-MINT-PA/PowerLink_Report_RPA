@@ -2,11 +2,16 @@
 """config.json 읽기/쓰기.
 
 설정의 단일 출처는 프로젝트 루트의 config.json 이다.
-기본 키워드 31개와 기준 업체가 여기 들어 있고, 메모장으로 직접 고쳐도 된다.
+기준 업체 고정값과 측정 옵션이 여기 들어 있고, 메모장으로 직접 고쳐도 된다.
+키워드는 keyword_sets.json(app/keyword_sets.py)에서 set 단위로 관리한다.
+여기의 keywords 는 set 파일이 아직 없을 때 첫 set 을 만드는 데만 쓴다.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
+import os
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -16,6 +21,8 @@ from .collector import Target
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = ROOT / "config.json"
 HISTORY_PATH = ROOT / "data" / "history.jsonl"
+# 관리자 비밀번호 해시. config.json 과 달리 git 에 올리지 않는다(.gitignore 의 data/*).
+ADMIN_PATH = ROOT / "data" / "admin.json"
 
 # 요구사항 문서의 31개 키워드. 표 순서를 그대로 지킨다 —
 # 담당자가 쓰는 리포트와 행 순서가 어긋나면 대조가 어려워진다.
@@ -31,14 +38,13 @@ DEFAULT_KEYWORDS = [
 
 DEFAULT_CONFIG: dict = {
     "keywords": DEFAULT_KEYWORDS,
+    # 기준 업체 고정값. 화면에서 이 중 하나를 고르면 매칭어가 자동으로 채워진다.
+    # (기능 업데이트 요구사항정의서 2026-11-24 ①: 엔카 / 헤이딜러 2개)
+    # 매칭어는 부분 일치라 느슨하면 남의 광고를 잡는다.
+    # 예전에 '다이렉트카' 하나만 두었더니 '국민다이렉트카'가 걸려 1위로 둔갑했다.
     "targets": [
-        # 첫 번째가 기준 업체다. 요구사항 문서의 대상은 헤이딜러다.
-        {"name": "헤이딜러", "patterns": ["헤이딜러", "heydealer"]},
         {"name": "엔카", "patterns": ["엔카", "encar"]},
-        # 매칭어는 부분 일치라 느슨하면 남의 광고를 잡는다.
-        # '다이렉트카' 하나만 두면 '국민다이렉트카'가 걸려 1위로 둔갑한다.
-        {"name": "K다이렉트카", "patterns": ["K다이렉트카", "kdirectcar"]},
-        {"name": "현대글로비스오토벨", "patterns": ["오토벨", "autobell"]},
+        {"name": "헤이딜러", "patterns": ["헤이딜러", "heydealer"]},
     ],
     "repeat": 3,
     "max_workers": 5,
@@ -101,12 +107,102 @@ def load() -> AppConfig:
         return _coerce(raw)
 
 
-def save(cfg: AppConfig) -> AppConfig:
+def load_raw() -> dict:
+    """config.json 을 있는 그대로 읽는다(관리자 정보 등 AppConfig 밖의 항목 포함)."""
+    try:
+        return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return {}
+
+
+def update_raw(patch: dict) -> dict:
+    """config.json 의 일부 항목만 바꾼다. 나머지 항목은 그대로 둔다.
+
+    통째로 덮어쓰면 화면이 모르는 항목(관리자 비밀번호, 회선 점검 기준값 등)이 지워진다.
+    """
     with _lock:
-        CONFIG_PATH.write_text(
-            json.dumps(cfg.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        raw = load_raw()
+        raw.update(patch)
+        tmp = CONFIG_PATH.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(raw, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(CONFIG_PATH)
+        return raw
+
+
+def save(cfg: AppConfig) -> AppConfig:
+    update_raw(cfg.to_dict())
     return cfg
+
+
+# ──────────────────────────────────────────────────────────────── 관리자
+# 비밀번호는 평문으로 두지 않는다. PBKDF2 해시와 소금값만 data/admin.json 에 남긴다.
+# 저장소(config.json)에 섞지 않는 건 해시라도 git 에 올라가지 않게 하기 위해서다.
+# 로컬 PC 에서 쓰는 도구라 '실수로 설정을 바꾸지 않게' 막는 정도의 잠금이다.
+_PBKDF2_ROUNDS = 200_000
+
+
+def _hash(password: str, salt: bytes) -> str:
+    return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, _PBKDF2_ROUNDS).hex()
+
+
+def _load_admin() -> dict:
+    try:
+        return json.loads(ADMIN_PATH.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return {}
+
+
+def admin_is_set() -> bool:
+    return bool(_load_admin().get("password_hash"))
+
+
+def set_admin_password(password: str) -> None:
+    if len(password) < 4:
+        raise ValueError("비밀번호는 4자 이상이어야 합니다.")
+    salt = os.urandom(16)
+    ADMIN_PATH.parent.mkdir(parents=True, exist_ok=True)
+    ADMIN_PATH.write_text(json.dumps(
+        {"password_hash": _hash(password, salt), "salt": salt.hex()}), encoding="utf-8")
+
+
+# 마스터 관리자 — 코드에 고정한 계정(요청 사항). 아래 FIXED_ACCOUNTS 에 함께 들어간다. 화면에서 바꾸거나 지울 수 없고,
+# 일반 관리자(admin) 비밀번호를 정하거나 초기화할 수 있다.
+# 비밀번호는 평문 대신 해시로 둔다. 다만 4자리 숫자는 해시여도 금방 풀리므로, 이 저장소를
+# 다른 사람과 나눈다면 비밀번호를 바꾸거나 이 계정을 빼야 한다(바꾸는 법: README '관리자').
+MASTER_ID = "dhxogns920"
+_MASTER_SALT = bytes.fromhex("81e8a646ff9641e7863770f6c6412c0b")
+_MASTER_HASH = "d1be31cea4d1d9250c3b4ffb73cf11f0c450caee43a70211d58f05b69034842a"
+ADMIN_ID = "admin"            # 일반 관리자 아이디. 비밀번호는 data/admin.json
+
+ROLE_MASTER, ROLE_ADMIN, ROLE_USER = "master", "admin", "user"
+
+# 코드에 고정한 계정들(요청 사항). 화면에서 바꾸거나 지울 수 없다. 비밀번호는 해시로만 둔다.
+#   dhxogns920  마스터 — 모든 계정 관리
+#   amelia      사용자 — 순위 조회·실행 이력·키워드 set·도움말
+FIXED_ACCOUNTS: dict[str, tuple[str, bytes, str]] = {
+    MASTER_ID: (ROLE_MASTER, _MASTER_SALT, _MASTER_HASH),
+    "amelia": (ROLE_USER, bytes.fromhex("daf0213ca826117d31d4d99223b273cd"),
+               "2144abea6307177363d5b409dab12cc0f0c36a900f9da785be03dcc7bd125252"),
+}
+
+
+def authenticate(user_id: str, password: str) -> str | None:
+    """고정 계정·예전 admin 로그인. 맞으면 역할, 틀리면 None. (그 밖의 계정은 app/accounts.py)"""
+    uid = (user_id or "").strip()
+    if uid in FIXED_ACCOUNTS:
+        role, salt, expected = FIXED_ACCOUNTS[uid]
+        return role if hmac.compare_digest(_hash(password or "", salt), expected) else None
+    if uid == ADMIN_ID and check_admin_password(password or ""):
+        return ROLE_ADMIN
+    return None
+
+
+def check_admin_password(password: str) -> bool:
+    admin = _load_admin()
+    if not admin.get("password_hash") or not admin.get("salt"):
+        return False
+    expected = admin["password_hash"]
+    return hmac.compare_digest(_hash(password, bytes.fromhex(admin["salt"])), expected)
 
 
 def parse_keywords(text: str) -> list[str]:

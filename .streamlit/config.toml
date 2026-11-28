@@ -1,0 +1,10 @@
+# 담당자가 매일 쓰는 화면이라 개발용 메뉴(Deploy 버튼 등)는 숨긴다.
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+# static/ 폴더를 /app/static/ 으로 내준다 — 로그인 화면의 3D 라이브러리(three.js)를 인터넷 없이 쓰기 위해
+enableStaticServing = true

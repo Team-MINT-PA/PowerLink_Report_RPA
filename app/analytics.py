@@ -30,11 +30,16 @@ class Point:
     target: str
     rank: int | None
     total_ads: int
+    run_id: str | None = None
 
 
 def to_points(rows: Iterable[dict]) -> list[Point]:
     out: list[Point] = []
     for r in rows:
+        # 측정 실패는 '미노출'이 아니라 '값 없음'이다. 추이·평균에 넣으면
+        # 네트워크가 끊긴 시각이 순위가 빠진 시각처럼 보인다.
+        if r.get("status") == "error":
+            continue
         out.append(
             Point(
                 at=_parse(r["collected_at"]),
@@ -42,6 +47,7 @@ def to_points(rows: Iterable[dict]) -> list[Point]:
                 target=r["target"],
                 rank=r["rank"],
                 total_ads=r.get("total_ads") or 0,
+                run_id=r.get("run_id"),
             )
         )
     out.sort(key=lambda p: p.at)
@@ -146,15 +152,18 @@ def kpi(points: Sequence[Point], primary: str) -> dict:
 def avg_rank_series(points: Sequence[Point], primary: str, limit: int = 12) -> list[float]:
     """KPI 타일 스파크라인용 — 수집 회차별 평균 순위.
 
-    한 회차 안에서도 키워드마다 완료 시각이 몇 초씩 다르므로 분 단위로 묶는다.
+    run_id 가 있으면 그것으로 묶는다. 예전 기록은 run_id 가 없어서, 한 회차 안에서도
+    키워드마다 완료 시각이 몇 초씩 다른 것을 감안해 분 단위로 묶는다.
     """
     buckets: dict[str, list[int]] = defaultdict(list)
+    first_seen: dict[str, datetime] = {}
     for p in points:
         if p.target == primary and p.rank is not None:
-            buckets[p.at.strftime("%Y-%m-%d %H:%M")].append(p.rank)
-    return [
-        round(sum(v) / len(v), 1) for _, v in sorted(buckets.items())[-limit:]
-    ]
+            key = p.run_id or p.at.strftime("%Y-%m-%d %H:%M")
+            buckets[key].append(p.rank)
+            first_seen.setdefault(key, p.at)
+    ordered = sorted(buckets, key=lambda k: first_seen[k])
+    return [round(sum(buckets[k]) / len(buckets[k]), 1) for k in ordered[-limit:]]
 
 
 # -------------------------------------------------------------------- 히트맵

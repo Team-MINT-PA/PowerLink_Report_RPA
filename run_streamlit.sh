@@ -82,9 +82,21 @@ fi
 if [ "$NEED" -eq 1 ]; then
     echo "[2/2] 패키지를 설치합니다. 처음에는 몇 분 걸릴 수 있습니다..."
     "$PY" -m pip install --upgrade pip >/dev/null 2>&1
-    REQ="requirements.txt"
-    [ -f requirements.lock ] && REQ="requirements.lock"
-    if ! "$PY" -m pip install -r "$REQ"; then
+    # requirements.lock 은 최신 파이썬(3.11+) 기준으로 잠겨 있다(pandas 3, numpy 2.5).
+    # 맥 기본 파이썬 3.9 에서는 잠긴 버전이 존재하지 않아 설치가 실패하므로,
+    # 그때는 requirements.txt 의 범위 안에서 그 파이썬에 맞는 버전을 받는다.
+    INSTALLED=0
+    if [ -f requirements.lock ]; then
+        if "$PY" -m pip install -r requirements.lock; then
+            INSTALLED=1
+        else
+            echo
+            echo "  고정 버전(requirements.lock)이 이 파이썬($("$PY" -c 'import platform; print(platform.python_version())'))에 맞지 않습니다."
+            echo "  호환되는 버전으로 다시 설치합니다..."
+            echo
+        fi
+    fi
+    if [ "$INSTALLED" -eq 0 ] && ! "$PY" -m pip install -r requirements.txt; then
         die "패키지 설치에 실패했습니다.
 
   인터넷 연결을 확인하고 다시 실행하세요.
