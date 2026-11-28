@@ -15,11 +15,22 @@
 | 운영체제 | 실행 |
 |---|---|
 | **윈도우** | `run_streamlit.bat` 더블클릭 |
-| **macOS / 리눅스** | 터미널에서 `./run_streamlit.sh` |
+| **macOS** | Finder 에서 `run_streamlit.command` 더블클릭 (또는 터미널에서 `./run_streamlit.sh`) |
+| **리눅스** | 터미널에서 `./run_streamlit.sh` |
 
-둘 다 하는 일은 같습니다. 브라우저에서 <http://localhost:8501> 이 열립니다.
+모두 하는 일은 같습니다. 브라우저에서 <http://localhost:8501> 이 열립니다.
+`run_streamlit.command` 는 터미널 창을 열어 `run_streamlit.sh` 를 불러 주기만 하고, 오류로 끝나면
+메시지를 읽을 수 있게 창을 바로 닫지 않습니다. 끌 때는 그 터미널 창에서 Ctrl+C 를 누르세요.
 
-맥은 처음 한 번만 실행 권한을 줘야 합니다.
+맥에서 `.command` 를 처음 더블클릭할 때 "확인되지 않은 개발자" 경고가 뜨면 **파일을 우클릭 → 열기 →
+열기** 를 한 번 해 주세요(인터넷에서 받은 파일에 붙는 보안 표시 때문). 압축 파일로 받아서
+더블클릭해도 반응이 없으면 실행 권한이 빠진 것이니 터미널에서 한 번 주세요.
+
+```bash
+chmod +x run_streamlit.command run_streamlit.sh
+```
+
+터미널에서 직접 켤 때도 처음 한 번만 실행 권한을 줘야 합니다.
 
 ```bash
 cd 프로젝트폴더
@@ -285,6 +296,7 @@ PC 크롬인 것처럼 보냅니다. 아이폰으로 요청하면 키워드에 �
 PowerLink_Report_RPA/
 ├─ run_streamlit.bat        실행 (윈도우)
 ├─ run_streamlit.sh         실행 (macOS·리눅스)
+├─ run_streamlit.command    실행 (macOS 더블클릭 — run_streamlit.sh 를 불러 줌)
 ├─ streamlit_app.py         진입점 — 페이지 설정·헤더(로고+메뉴)·푸터
 ├─ views/                   메뉴별 화면
 │  ├─ login.py              로그인 — 3D 애니메이션 배경
