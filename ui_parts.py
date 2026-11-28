@@ -43,14 +43,22 @@ STAGES = (
 # 색은 반투명으로만 쓴다. Streamlit 라이트·다크 테마 어느 쪽 배경에서도 읽히게.
 CSS = """
 <style>
-.pl-pipe{display:flex;gap:.5rem;align-items:stretch;flex-wrap:wrap;margin:.25rem 0 1.25rem}
-.pl-step{flex:1 1 170px;display:flex;gap:.65rem;align-items:center;padding:.65rem .85rem;
+/* 파이프라인 막대: 놓인 칸의 폭으로 4칸 한 줄 ↔ 2×2 를 정한다(컨테이너 쿼리). 화면 폭으로 정하면
+   사이드바가 있는 1024px 화면에서 3+1 로 깨지고 끝에 갈 곳 없는 화살표가 남았다. */
+.pl-pipe-wrap{container-type:inline-size;margin:.25rem 0 1.25rem}
+.pl-pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.1rem}
+.pl-step{position:relative;min-width:0;display:flex;gap:.65rem;align-items:center;padding:.65rem .85rem;
   border-radius:.65rem;border:1px solid rgba(128,128,128,.25);background:rgba(128,128,128,.05)}
 .pl-num{flex:none;width:1.65rem;height:1.65rem;border-radius:50%;display:flex;align-items:center;
   justify-content:center;font-weight:700;font-size:.85rem;background:rgba(128,128,128,.2)}
 .pl-title{font-weight:600;font-size:.93rem;line-height:1.25}
 .pl-sub{font-size:.78rem;opacity:.72;line-height:1.3;margin-top:.1rem}
-.pl-arrow{align-self:center;opacity:.35;font-size:1.1rem}
+.pl-step:not(:last-child)::after{content:"→";position:absolute;right:-.95rem;top:50%;
+  transform:translateY(-50%);opacity:.35;font-size:.95rem}
+.pl-step > div:last-child{min-width:0}
+.pl-title,.pl-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:760px){.pl-pipe{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+  .pl-step::after{display:none}}
 .pl-step.run{border-color:#ff4b4b;background:rgba(255,75,75,.08)}
 .pl-step.run .pl-num{background:#ff4b4b;color:#fff;animation:plpulse 1.1s ease-in-out infinite}
 .pl-step.done{border-color:rgba(22,163,74,.45)}
@@ -60,12 +68,20 @@ CSS = """
 .pl-step.fail{border-color:rgba(220,38,38,.6)}
 .pl-step.fail .pl-num{background:#dc2626;color:#fff}
 @keyframes plpulse{0%,100%{opacity:1}50%{opacity:.4}}
-.pl-sec{display:flex;align-items:center;gap:.55rem;margin:1.4rem 0 .35rem;font-weight:700;font-size:1.08rem}
+.pl-sec{display:flex;align-items:center;flex-wrap:wrap;gap:.15rem .55rem;margin:1.4rem 0 .35rem;
+  font-weight:700;font-size:1.08rem}
+.pl-sec > span{white-space:nowrap}
 .pl-sec .pl-num{width:1.5rem;height:1.5rem;font-size:.8rem;background:#ff4b4b;color:#fff}
 .pl-sec small{font-weight:400;font-size:.8rem;opacity:.65}
-@media (max-width:640px){.pl-arrow{display:none}.pl-step{flex-basis:45%}}
+
 
 /* ── 페이지 공통 ─────────────────────────────────────────── */
+/* 한글은 기본값이면 글자 단위로 줄이 바뀌어 '내려받/기', '받으세/요' 처럼 단어가 잘린다.
+   단어 단위로 바꾸고, 공백 없는 아주 긴 덩어리만 어디서든 끊게 한다. */
+.stApp{word-break:keep-all;overflow-wrap:anywhere}
+/* 버튼 글자는 한 줄로 둔다. 자리가 모자라면 버튼째 다음 줄로 내려가게 버튼 줄은 가로 컨테이너로 짠다. */
+.stButton button p,.stDownloadButton button p,[data-testid="stPopover"] button p,
+[data-testid="stFormSubmitButton"] button p{white-space:nowrap}
 /* 헤더(로고·메뉴)와 본문이 같은 왼쪽 선에서 시작하게 한다. 본문 폭을 제한하고 가운데 두면
    화면 폭에 따라 본문만 움직여 메뉴를 옮길 때마다 제목 위치가 들쭉날쭉했다(1440px 에서 124px 차이). */
 :root{--pl-gutter:2rem}
@@ -74,6 +90,12 @@ CSS = """
 /* Streamlit 헤더 줄은 왼쪽 여백이 16px 로 고정이다. 본문 여백에 맞춰 더 민다. */
 [data-testid="stToolbar"] > div:first-child{padding-left:calc(var(--pl-gutter) - 16px);
   padding-right:calc(var(--pl-gutter) - 16px)}
+/* 키워드 set 줄: set 선택 칸이 최소 240px 를 갖는다. 좁은 화면에서는 한 줄을 다 쓰고 버튼이 아래로 내려간다
+   (버튼 사이에 끼면 휴대폰에서 set 이름이 '엔카_파워링...' 으로 잘렸다). */
+.st-key-set_row{flex-wrap:wrap}
+/* 줄을 차지하는 건 선택 칸을 감싼 바깥 요소(.st-key-set_name)다 — 안쪽에 걸면 효과가 없다 */
+.st-key-set_row > .st-key-set_name{flex:1 1 240px!important;min-width:240px}
+@media (max-width:640px){.st-key-set_row > .st-key-set_name{flex-basis:100%!important}}
 /* Streamlit 마크다운의 p 글자 크기 규칙이 더 구체적이라 !important 로 눌러야 위젯 라벨과 같아진다 */
 p.pl-label,.stMarkdown p.pl-label{font-size:.875rem!important;line-height:1.6!important;margin:0 0 .25rem!important}
 .pl-user{display:flex;align-items:center;gap:.55rem;min-width:0}
@@ -101,6 +123,9 @@ p.pl-label,.stMarkdown p.pl-label{font-size:.875rem!important;line-height:1.6!im
 .pl-footer .pl-brand{display:flex;align-items:center;gap:.6rem}
 .pl-footer svg{height:14px;width:auto}
 .pl-footer .pl-note{flex:1 1 320px;text-align:center}
+.pl-footer-wrap{container-type:inline-size}
+@container (max-width:900px){.pl-footer{flex-direction:column;align-items:flex-start;gap:.4rem}
+  .pl-footer .pl-note{text-align:left;flex:none}}
 @media (max-width:640px){:root{--pl-gutter:1rem}.pl-footer .pl-note{text-align:left}
   .block-container{padding-top:3.6rem}}
 </style>
@@ -124,14 +149,13 @@ def pipeline_html(stages: dict[str, Stage]) -> str:
     for i, (key, title) in enumerate(STAGES, start=1):
         st_ = stages[key]
         badge = _BADGE.get(st_.status, str(i))
-        if i > 1:
-            parts.append('<div class="pl-arrow">→</div>')
         parts.append(
-            f'<div class="pl-step {st_.status}"><div class="pl-num">{badge}</div>'
+            f'<div class="pl-step {st_.status}" title="{html.escape(title)} · {html.escape(st_.detail)}">'
+            f'<div class="pl-num">{badge}</div>'
             f'<div><div class="pl-title">{html.escape(title)}</div>'
             f'<div class="pl-sub">{html.escape(st_.detail) or "&nbsp;"}</div></div></div>'
         )
-    return '<div class="pl-pipe">' + "".join(parts) + "</div>"
+    return '<div class="pl-pipe-wrap"><div class="pl-pipe">' + "".join(parts) + "</div></div>"
 
 
 def section_html(num: int, title: str, sub: str = "") -> str:
@@ -249,12 +273,12 @@ def page_header(title: str, subtitle: str = "", chips: list[tuple[str, str, bool
 
 def footer_html() -> str:
     return (
-        '<div class="pl-footer">'
+        '<div class="pl-footer-wrap"><div class="pl-footer">'
         f'<div class="pl-brand">{_inline_logo()}<span>{PRODUCT} v{__version__}</span></div>'
         '<div class="pl-note">네이버 모바일 파워링크(m.ad.search.naver.com) 기준 · '
         '버튼을 누른 그 시각의 순위 · 정확한 순위를 위해 가정용 회선에서 실행하세요</div>'
         '<div>© 2026 teammint</div>'
-        '</div>'
+        '</div></div>'
     )
 
 

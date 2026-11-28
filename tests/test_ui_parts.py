@@ -54,9 +54,12 @@ class PipelineTest(unittest.TestCase):
         titles = [t for _, t in ui.STAGES]
         positions = [html.index(t) for t in titles]
         self.assertEqual(positions, sorted(positions), "단계는 봇 순서대로 그린다")
-        self.assertIn('class="pl-step done"><div class="pl-num">✓', html)
-        self.assertIn('class="pl-step run"><div class="pl-num">2', html)
-        self.assertEqual(html.count("pl-arrow"), 3)
+        self.assertRegex(html, r'class="pl-step done"[^>]*><div class="pl-num">✓')
+        self.assertRegex(html, r'class="pl-step run"[^>]*><div class="pl-num">2')
+        self.assertEqual(html.count('class="pl-step '), 4)
+        # 화살표는 요소가 아니라 CSS(::after)로 그린다 — 2×2 로 접힐 때 숨기기 위해
+        self.assertNotIn("pl-arrow", html)
+        self.assertIn('class="pl-pipe-wrap"', html)
 
     def test_detail_is_escaped(self):
         stages = ui.new_stages()

@@ -8,6 +8,7 @@
     순위 조회        views/run.py      ① 키워드 set → ② 수집 봇 → ③ 순위 판정 → ④ 리포트
     실행 이력        views/history.py  지난 조회를 실행 단위로 보고 다시 내려받기
     키워드 set 관리  views/sets.py     set 목록·이름 변경·복제·삭제·엑셀 가져오기/내보내기
+    매칭 시험        views/match.py    광고가 어느 업체로 잡히는지 실제 목록에서 확인 (모든 사용자)
     도움말           views/help.py     사용 순서·기호·자주 묻는 질문
     관리자           views/admin.py    기준 업체·봇 기본값·데이터·시스템 점검·계정 (마스터·관리자만)
 
@@ -70,6 +71,7 @@ pages = [
     st.Page("views/run.py", title="순위 조회", icon=":material/travel_explore:", default=True),
     st.Page("views/history.py", title="실행 이력", icon=":material/history:"),
     st.Page("views/sets.py", title="키워드 set 관리", icon=":material/list_alt:"),
+    st.Page("views/match.py", title="매칭 시험", icon=":material/fact_check:"),
     st.Page("views/help.py", title="도움말", icon=":material/help:"),
 ]
 if role in (accounts.ROLE_MASTER, accounts.ROLE_ADMIN):

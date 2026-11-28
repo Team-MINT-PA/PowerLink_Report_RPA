@@ -15,7 +15,8 @@ import streamlit as st
 
 import ui_parts as ui
 from app import accounts, archive, config as config_mod, diagnostics, keyword_sets
-from app.collector import PowerLinkCollector, Target
+from app.collector import Target
+from app.matching import run_match
 
 ss = st.session_state
 role = ss.get("auth_role")
@@ -75,19 +76,20 @@ if section == "기준 업체":
         st.rerun()
 
     st.divider()
-    st.markdown("**매칭 시험** — 실제 네이버 1페이지에서 어떤 광고가 어느 업체로 잡히는지 봅니다")
+    st.markdown("**저장 전 매칭 시험** — 위 표에서 고친 매칭어(아직 저장 안 한 것 포함)로 실제 네이버 "
+                "1페이지를 시험합니다. 저장된 매칭어로 자세히 보려면 '매칭 시험' 메뉴를 쓰세요.")
     m1, m2 = st.columns([3, 1], vertical_alignment="bottom")
     test_kw = m1.text_input("키워드", value="중고차조회", key="admin_match_kw")
     if m2.button("시험하기", width="stretch"):
         targets = [Target(t["name"], t["patterns"]) for t in new_targets]
-        res = PowerLinkCollector(max_pages=1, retries=1).collect_keyword(test_kw, [])
-        if res.error or not res.items:
-            st.error(f"광고를 받지 못했습니다: {res.error or '광고 없음'}")
+        res = run_match(test_kw, targets, 1)          # 매칭 시험 메뉴와 같은 계산
+        if res.error:
+            st.error(f"광고를 받지 못했습니다: {res.error}")
         else:
             st.dataframe(pd.DataFrame([{
-                "순위": i.rank, "업체명": i.site, "도메인": i.domain, "제목": i.title,
-                "잡힌 업체": ", ".join(t.name for t in targets if t.matches(i)),
-            } for i in res.items]), hide_index=True, width="stretch")
+                "순위": r.rank, "업체명": r.site, "도메인": r.domain, "제목": r.title,
+                "잡힌 업체": " · ".join(r.targets),
+            } for r in res.rows]), hide_index=True, width="stretch")
             st.caption("'잡힌 업체'가 엉뚱한 광고에 붙어 있으면 그 업체의 매칭어를 더 구체적으로 바꾸세요.")
 
 # ══════════════════════════════════════════════════════════ 봇 기본값

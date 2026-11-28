@@ -31,6 +31,18 @@ class AccountsTest(unittest.TestCase):
             accounts.delete_account("dhxogns920")
         self.assertEqual(accounts.list_accounts()[0].user_id, "dhxogns920")
 
+    def test_amelia_fixed_user(self):
+        self.assertEqual(accounts.authenticate("amelia", "260124"), "user")
+        self.assertIsNone(accounts.authenticate("amelia", "1234"))
+        with self.assertRaises(ValueError):
+            accounts.set_password("amelia", "abcd", "admin")      # 화면에서 권한 올리기 불가
+        with self.assertRaises(ValueError):
+            accounts.delete_account("amelia")
+        fixed = [a.user_id for a in accounts.list_accounts() if a.fixed]
+        self.assertEqual(fixed, ["dhxogns920", "amelia"])
+        src = Path(accounts.config_mod.__file__).read_text(encoding="utf-8")
+        self.assertNotIn("260124", src)                            # 평문 비밀번호 없음
+
     def test_user_lifecycle(self):
         accounts.set_password("kim.ad", "pass1", "user")
         self.assertEqual(accounts.authenticate("kim.ad", "pass1"), "user")

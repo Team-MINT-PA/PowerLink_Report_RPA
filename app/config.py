@@ -165,7 +165,7 @@ def set_admin_password(password: str) -> None:
         {"password_hash": _hash(password, salt), "salt": salt.hex()}), encoding="utf-8")
 
 
-# 마스터 관리자 — 코드에 고정한 계정(요청 사항). 화면에서 바꾸거나 지울 수 없고,
+# 마스터 관리자 — 코드에 고정한 계정(요청 사항). 아래 FIXED_ACCOUNTS 에 함께 들어간다. 화면에서 바꾸거나 지울 수 없고,
 # 일반 관리자(admin) 비밀번호를 정하거나 초기화할 수 있다.
 # 비밀번호는 평문 대신 해시로 둔다. 다만 4자리 숫자는 해시여도 금방 풀리므로, 이 저장소를
 # 다른 사람과 나눈다면 비밀번호를 바꾸거나 이 계정을 빼야 한다(바꾸는 법: README '관리자').
@@ -174,15 +174,24 @@ _MASTER_SALT = bytes.fromhex("81e8a646ff9641e7863770f6c6412c0b")
 _MASTER_HASH = "d1be31cea4d1d9250c3b4ffb73cf11f0c450caee43a70211d58f05b69034842a"
 ADMIN_ID = "admin"            # 일반 관리자 아이디. 비밀번호는 data/admin.json
 
-ROLE_MASTER, ROLE_ADMIN = "master", "admin"
+ROLE_MASTER, ROLE_ADMIN, ROLE_USER = "master", "admin", "user"
+
+# 코드에 고정한 계정들(요청 사항). 화면에서 바꾸거나 지울 수 없다. 비밀번호는 해시로만 둔다.
+#   dhxogns920  마스터 — 모든 계정 관리
+#   amelia      사용자 — 순위 조회·실행 이력·키워드 set·도움말
+FIXED_ACCOUNTS: dict[str, tuple[str, bytes, str]] = {
+    MASTER_ID: (ROLE_MASTER, _MASTER_SALT, _MASTER_HASH),
+    "amelia": (ROLE_USER, bytes.fromhex("daf0213ca826117d31d4d99223b273cd"),
+               "2144abea6307177363d5b409dab12cc0f0c36a900f9da785be03dcc7bd125252"),
+}
 
 
 def authenticate(user_id: str, password: str) -> str | None:
-    """로그인. 맞으면 역할(master/admin), 틀리면 None."""
+    """고정 계정·예전 admin 로그인. 맞으면 역할, 틀리면 None. (그 밖의 계정은 app/accounts.py)"""
     uid = (user_id or "").strip()
-    if uid == MASTER_ID:
-        ok = hmac.compare_digest(_hash(password or "", _MASTER_SALT), _MASTER_HASH)
-        return ROLE_MASTER if ok else None
+    if uid in FIXED_ACCOUNTS:
+        role, salt, expected = FIXED_ACCOUNTS[uid]
+        return role if hmac.compare_digest(_hash(password or "", salt), expected) else None
     if uid == ADMIN_ID and check_admin_password(password or ""):
         return ROLE_ADMIN
     return None

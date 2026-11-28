@@ -15,7 +15,8 @@ st.markdown(ui.page_header(
 st.sidebar.header("바로 가기")
 st.sidebar.page_link("views/run.py", label="순위 조회", icon=":material/travel_explore:")
 st.sidebar.page_link("views/history.py", label="실행 이력", icon=":material/history:")
-st.sidebar.page_link("views/sets.py", label="키워드 set 관리 · 엑셀 가져오기", icon=":material/list_alt:")
+st.sidebar.page_link("views/sets.py", label="키워드 set 관리", icon=":material/list_alt:")
+st.sidebar.page_link("views/match.py", label="매칭 시험", icon=":material/fact_check:")
 st.sidebar.divider()
 st.sidebar.header("자주 보는 기호")
 st.sidebar.markdown("""
@@ -82,6 +83,9 @@ faq = [
      "권하지 않습니다. 네이버는 접속 IP 에 따라 다른 광고 세트를 줍니다. 데이터센터·VPN 회선에서는 "
      "광고가 40% 가량 적게 나와 순위가 실제보다 좋게 찍힙니다. 관리자 → 시스템 점검의 "
      "'회선 점검'으로 확인할 수 있습니다."),
+    ("순위가 이상해요. 엉뚱한 광고를 잡은 것 같아요.",
+     "'매칭 시험' 메뉴에서 그 키워드를 넣어 보세요. 광고 목록 전체와 각 광고가 어느 업체로 잡혔는지, "
+     "순위 조회에 어떤 순위가 쓰이는지 보여 줍니다. 매칭어를 바꿔야 하면 관리자에게 요청하세요."),
     ("헤이딜러 순위가 판매 광고인지 마켓 광고인지 헷갈려요.",
      "헤이딜러는 '내차팔땐 헤이딜러'(heydealer.com)와 '헤이딜러 인증중고차'(heydealer-market.com) "
      "두 광고를 냅니다. 매칭어 '헤이딜러, heydealer' 가 둘 다 잡으므로 **더 위에 있는 광고의 순위**가 나옵니다."),

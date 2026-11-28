@@ -52,9 +52,10 @@ def _save(users: dict) -> None:
 
 
 def list_accounts() -> list[Account]:
-    out = [Account(config_mod.MASTER_ID, ROLE_MASTER, fixed=True)]
+    out = [Account(uid, role, fixed=True) for uid, (role, _, _) in config_mod.FIXED_ACCOUNTS.items()]
     users = _load()
-    out += [Account(uid, u.get("role", ROLE_USER)) for uid, u in sorted(users.items())]
+    out += [Account(uid, u.get("role", ROLE_USER)) for uid, u in sorted(users.items())
+            if uid not in config_mod.FIXED_ACCOUNTS]
     if config_mod.ADMIN_ID not in users and config_mod.admin_is_set():
         out.append(Account(config_mod.ADMIN_ID, ROLE_ADMIN))      # 예전 data/admin.json
     return out
@@ -64,7 +65,7 @@ def authenticate(user_id: str, password: str) -> str | None:
     """로그인. 맞으면 역할, 틀리면 None."""
     uid = (user_id or "").strip()
     password = password or ""
-    if uid == config_mod.MASTER_ID:
+    if uid in config_mod.FIXED_ACCOUNTS:            # 고정 계정은 파일보다 우선한다
         return config_mod.authenticate(uid, password)
     users = _load()
     u = users.get(uid)
@@ -88,8 +89,8 @@ def can_manage(actor_role: str, target_role: str) -> bool:
 def set_password(user_id: str, password: str, role: str) -> None:
     """계정을 만들거나 비밀번호·역할을 바꾼다."""
     uid = (user_id or "").strip()
-    if uid == config_mod.MASTER_ID:
-        raise ValueError("마스터 계정은 화면에서 바꿀 수 없습니다.")
+    if uid in config_mod.FIXED_ACCOUNTS:
+        raise ValueError("코드에 고정된 계정은 화면에서 바꿀 수 없습니다.")
     if not _ID_RE.match(uid):
         raise ValueError("아이디는 영문·숫자·_ . - 로 3~32자여야 합니다.")
     if role not in (ROLE_ADMIN, ROLE_USER):
@@ -105,8 +106,8 @@ def set_password(user_id: str, password: str, role: str) -> None:
 
 
 def delete_account(user_id: str) -> None:
-    if user_id == config_mod.MASTER_ID:
-        raise ValueError("마스터 계정은 지울 수 없습니다.")
+    if user_id in config_mod.FIXED_ACCOUNTS:
+        raise ValueError("코드에 고정된 계정은 지울 수 없습니다.")
     with _lock:
         users = _load()
         users.pop(user_id, None)

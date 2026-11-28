@@ -213,9 +213,13 @@ def _request_add_row() -> None:
 
 # 버튼 줄은 화면정의서 예시대로 '+ 새 set / set 저장 / 행 추가'. 삭제·이름 변경·엑셀 가져오기는
 # '키워드 set 관리' 메뉴에 있다.
-c_pick, c_new, c_save, c_add = st.columns([4, 1, 1, 1], vertical_alignment="bottom")
-set_name = c_pick.selectbox("키워드 set", set_names, key="set_name",
+# 가로 컨테이너: 버튼은 글자 폭만큼, set 선택은 남는 폭을 쓴다. 자리가 모자라면 버튼째 다음 줄로
+# 내려간다(고정 비율 칸에 넣으면 1024px 화면에서 '+ 새 / set' 처럼 글자가 꺾였다).
+set_row = st.container(horizontal=True, vertical_alignment="bottom", key="set_row")
+with set_row:
+    set_name = st.selectbox("키워드 set", set_names, key="set_name", width="stretch",
                             label_visibility="collapsed", on_change=_reset_editor)
+c_new = c_save = c_add = set_row
 current = next(s for s in sets if s.name == set_name)
 _keep("set", set_name)
 
@@ -269,7 +273,7 @@ if dirty:
 else:
     ss.pop(draft_key, None)
 
-with c_new.popover("\\+ 새 set", width="stretch"):
+with c_new.popover("\\+ 새 set", width="content"):
     new_name = st.text_input("새 set 이름", placeholder="예: 엔카_파워링크 기본 set")
     copy_rows = st.checkbox("지금 표 내용을 복사", value=True)
     if st.button("만들기", type="primary", disabled=not new_name.strip()):
@@ -281,13 +285,13 @@ with c_new.popover("\\+ 새 set", width="stretch"):
             _reset_editor()
             st.rerun()
 
-if c_save.button("set 저장", width="stretch", type="primary" if dirty else "secondary"):
+if c_save.button("set 저장", width="content", type="primary" if dirty else "secondary"):
     keyword_sets.save_set(set_name, [r.to_dict() for r in rows_now])
     _reset_editor()
     st.toast(f"'{set_name}' 을 저장했습니다 ({len(rows_now)}개 키워드).")
     st.rerun()
 
-c_add.button("행 추가", width="stretch", on_click=_request_add_row)
+c_add.button("행 추가", width="content", on_click=_request_add_row)
 
 if bad_bid_rows:
     st.warning(
@@ -503,11 +507,11 @@ if df is not None and run:
     out = view[RESULT_COLS].copy()
     if with_time:
         out.insert(1, "조회시각", ran_at.strftime("%H:%M"))
-    d1, d2, _ = st.columns([1, 1, 4])
+    d1 = d2 = st.container(horizontal=True)
     # 엑셀이 UTF-8 CSV 를 CP949 로 읽어 한글을 깨뜨린다. BOM 을 붙여야 한다.
     d1.download_button(
         "CSV 내려받기", out.to_csv(index=False).encode("utf-8-sig"),
-        file_name=f"파워링크순위_{stamp}.csv", mime="text/csv", width="stretch",
+        file_name=f"파워링크순위_{stamp}.csv", mime="text/csv", width="content",
     )
     buf = io.BytesIO()
     with pd.ExcelWriter(buf, engine="openpyxl") as w:
@@ -516,7 +520,7 @@ if df is not None and run:
         "엑셀 내려받기", buf.getvalue(),
         file_name=f"파워링크순위_{stamp}.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        width="stretch",
+        width="content",
     )
     stages["report"] = ui.Stage(
         ui.DONE, "표·엑셀·CSV 준비" + (" · 이력 저장" if run.get("saved") else ""))

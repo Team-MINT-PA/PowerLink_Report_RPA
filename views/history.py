@@ -116,9 +116,9 @@ out = report[ui.RESULT_COLS].copy()
 if with_time:
     out.insert(1, "조회시각", started[11:16])
 stamp = started.replace("-", "").replace(":", "").replace("T", "_")[:13]
-d1, d2, _ = st.columns([1, 1, 4])
-d1.download_button("CSV 내려받기", ui.csv_bytes(out), file_name=f"파워링크순위_{stamp}.csv",
-                   mime="text/csv", width="stretch")
-d2.download_button("엑셀 내려받기", ui.excel_bytes(out), file_name=f"파워링크순위_{stamp}.xlsx",
-                   mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                   width="stretch")
+with st.container(horizontal=True):
+    st.download_button("CSV 내려받기", ui.csv_bytes(out), file_name=f"파워링크순위_{stamp}.csv",
+                       mime="text/csv", width="content")
+    st.download_button("엑셀 내려받기", ui.excel_bytes(out), file_name=f"파워링크순위_{stamp}.xlsx",
+                       mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                       width="content")
