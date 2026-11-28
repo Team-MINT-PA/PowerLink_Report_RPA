@@ -15,6 +15,8 @@
 # 처럼 죽는다. 이 저장소는 윈도우에서 만들어 autocrlf 가 켜져 있으므로
 # 명시하지 않으면 실제로 그렇게 변환된다.
 *.sh text eol=lf
+# 맥 더블클릭 실행 파일(.command)도 셸 스크립트라 LF 여야 한다.
+*.command text eol=lf
 
 # 자동 생성물·문서 첨부는 git 이 손대지 않는다
 *.xlsx binary
