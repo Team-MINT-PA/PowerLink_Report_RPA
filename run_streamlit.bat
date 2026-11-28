@@ -44,8 +44,17 @@ rem ── 3. 패키지 ──────────────────�
 if errorlevel 1 (
     echo [2/2] 패키지를 설치합니다. 처음에는 몇 분 걸릴 수 있습니다...
     "%PY%" -m pip install --upgrade pip >nul 2>nul
+    rem requirements.lock 은 최신 파이썬 3.11+ 기준이다. 맞는 버전이 없어 실패하면
+    rem requirements.txt 범위 안에서 이 파이썬에 맞는 버전을 받는다.
+    rem 블록 안이라 변수 대신 errorlevel 로 분기한다. 변수는 블록 전체가 읽힐 때 고정된다.
     if exist "requirements.lock" (
         "%PY%" -m pip install -r requirements.lock
+        if errorlevel 1 (
+            echo.
+            echo   고정 버전이 이 파이썬에 맞지 않습니다. 호환되는 버전으로 다시 설치합니다...
+            echo.
+            "%PY%" -m pip install -r requirements.txt
+        )
     ) else (
         "%PY%" -m pip install -r requirements.txt
     )

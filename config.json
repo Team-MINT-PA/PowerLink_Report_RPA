@@ -34,13 +34,6 @@
   ],
   "targets": [
     {
-      "name": "헤이딜러",
-      "patterns": [
-        "헤이딜러",
-        "heydealer"
-      ]
-    },
-    {
       "name": "엔카",
       "patterns": [
         "엔카",
@@ -48,17 +41,10 @@
       ]
     },
     {
-      "name": "K다이렉트카",
+      "name": "헤이딜러",
       "patterns": [
-        "K다이렉트카",
-        "kdirectcar"
-      ]
-    },
-    {
-      "name": "현대글로비스오토벨",
-      "patterns": [
-        "오토벨",
-        "autobell"
+        "헤이딜러",
+        "heydealer"
       ]
     }
   ],
